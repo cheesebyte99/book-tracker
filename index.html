@@ -482,6 +482,61 @@
 
   .panel-note { margin: 12px 0 0; font-size: 12px; color: var(--ink-3); line-height: 1.55; }
 
+  /* ---------- 독서 목표 ---------- */
+  .goal-num { display: flex; align-items: baseline; gap: 6px; font-weight: 800; letter-spacing: -.03em; }
+  .goal-num b { font-size: 30px; line-height: 1.1; }
+  .goal-num span { font-size: 15px; color: var(--ink-3); }
+  .goal-num em { margin-left: auto; font-style: normal; font-size: 15px; color: var(--accent); }
+  .goal-track { position: relative; height: 14px; margin-top: 10px; border-radius: 999px; background: #F3ECE2; overflow: hidden; }
+  .goal-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #D08A63, #C0704A); transition: width .3s ease; }
+  .goal-fill.done { background: linear-gradient(90deg, #7FAE84, #5E9466); }
+  .goal-pace { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(43, 38, 33, .35); }
+  .goal-msg { margin: 10px 0 0; font-size: 13.5px; font-weight: 600; color: var(--ink-2); line-height: 1.55; }
+  .goal-edit { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .goal-edit input {
+    width: 92px; min-height: 44px; padding: 0 12px;
+    border: 1px solid rgba(180, 150, 120, .35); border-radius: 12px; background: #fff;
+    font-size: 16px; font-weight: 700; text-align: right;
+  }
+  .goal-edit .unit { font-weight: 700; color: var(--ink-2); }
+  .goal-links { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .goal-next { margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(180, 150, 120, .3); }
+  .goal-next .t { font-size: 13.5px; font-weight: 800; }
+
+  /* ---------- 독서 결산 ---------- */
+  .recap {
+    margin-top: 12px;
+    padding: 20px 18px 18px;
+    border-radius: var(--radius);
+    background: linear-gradient(150deg, #3B2F27 0%, #6B4430 55%, #C0704A 100%);
+    color: #FFF8F0;
+    box-shadow: var(--shadow);
+  }
+  .recap-years { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .recap-years button {
+    min-height: 34px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid rgba(255, 248, 240, .35); background: transparent; color: #FFF8F0;
+    font-size: 13px; font-weight: 700;
+  }
+  .recap-years button.on { background: #FFF8F0; color: #3B2F27; border-color: #FFF8F0; }
+  .recap .r-kicker { font-size: 13px; font-weight: 700; opacity: .8; }
+  .recap .r-big { margin-top: 4px; font-size: 44px; font-weight: 800; letter-spacing: -.04em; line-height: 1.05; }
+  .recap .r-big small { margin-left: 4px; font-size: 17px; font-weight: 700; opacity: .85; }
+  .recap .r-sub { margin-top: 6px; font-size: 13.5px; font-weight: 600; opacity: .9; }
+  .recap .r-list { margin: 16px 0 0; padding: 0; list-style: none; }
+  .recap .r-list li {
+    display: grid; grid-template-columns: 26px 1fr; gap: 8px;
+    padding: 10px 0; border-top: 1px solid rgba(255, 248, 240, .16);
+    font-size: 14px; line-height: 1.45;
+  }
+  .recap .r-list .ic { font-size: 17px; line-height: 1.3; }
+  .recap .r-list .lb { display: block; font-size: 12px; font-weight: 700; opacity: .7; }
+  .recap .r-list b { font-weight: 800; }
+  .recap .r-covers { display: flex; gap: 8px; margin-top: 8px; }
+  .recap .r-covers img { width: 54px; height: 76px; object-fit: cover; border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+  .recap .r-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .recap .r-actions .btn { flex: 1; background: #FFF8F0; color: #3B2F27; border-color: #FFF8F0; }
+
   /* ---------- 백업 ---------- */
   .kv-row {
     display: flex;
@@ -2683,6 +2738,153 @@
     };
   }
 
+  /* ---------- 독서 목표 / 결산 (순수 계산) ---------- */
+
+  var GOAL_STORAGE = 'pickle_book_tracker_goals';
+  var GOAL_MAX = 999;
+
+  function parseGoal(value) {
+    var n = parseInt(String(value == null ? '' : value).replace(/[^0-9]/g, ''), 10);
+    if (!(n > 0)) return 0;
+    return Math.min(n, GOAL_MAX);
+  }
+
+  function readGoals() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(GOAL_STORAGE) || '{}');
+      var out = {};
+      if (raw && typeof raw === 'object') {
+        for (var k in raw) {
+          if (Object.prototype.hasOwnProperty.call(raw, k) && /^\d{4}$/.test(k)) {
+            var g = parseGoal(raw[k]);
+            if (g) out[k] = g;
+          }
+        }
+      }
+      return out;
+    } catch (e) { return {}; }
+  }
+
+  function getGoal(year) {
+    return readGoals()[String(year)] || 0;
+  }
+
+  function setGoal(year, value) {
+    var goals = readGoals();
+    var g = parseGoal(value);
+    if (g) goals[String(year)] = g; else delete goals[String(year)];
+    try { localStorage.setItem(GOAL_STORAGE, JSON.stringify(goals)); } catch (e) { return false; }
+    return true;
+  }
+
+  function daysInYear(year) {
+    return (new Date(year, 1, 29).getMonth() === 1) ? 366 : 365;
+  }
+
+  /* 목표 진행: 올해면 지금까지의 속도로 연말 예상치와 「따라가야 할 양」을 함께 셉니다. */
+  function goalProgress(done, goal, year, now) {
+    var today = now || new Date();
+    var curYear = today.getFullYear();
+    var out = {
+      done: done, goal: goal, year: year,
+      pct: goal ? Math.min(100, Math.round((done / goal) * 100)) : 0,
+      remaining: Math.max(0, goal - done),
+      achieved: goal > 0 && done >= goal,
+      phase: year < curYear ? 'past' : (year > curYear ? 'future' : 'now'),
+      expected: 0, projected: 0, perMonth: 0, monthsLeft: 0, pacePct: 0
+    };
+    if (out.phase === 'now' && goal > 0) {
+      var start = new Date(year, 0, 1);
+      var dayOfYear = Math.floor((new Date(year, today.getMonth(), today.getDate()) - start) / 86400000) + 1;
+      var total = daysInYear(year);
+      out.pacePct = Math.min(100, Math.round((dayOfYear / total) * 100));
+      out.expected = Math.round(goal * dayOfYear / total);
+      out.projected = Math.round(done / dayOfYear * total);
+      out.monthsLeft = 12 - today.getMonth();
+      out.perMonth = out.remaining ? Math.ceil((out.remaining / out.monthsLeft) * 10) / 10 : 0;
+    }
+    return out;
+  }
+
+  function dayDiff(fromIso, toIso) {
+    if (!fromIso || !toIso || fromIso.length < 10 || toIso.length < 10) return null;
+    var a = new Date(+fromIso.slice(0, 4), +fromIso.slice(5, 7) - 1, +fromIso.slice(8, 10));
+    var b = new Date(+toIso.slice(0, 4), +toIso.slice(5, 7) - 1, +toIso.slice(8, 10));
+    var d = Math.round((b - a) / 86400000);
+    return d >= 0 ? d + 1 : null;
+  }
+
+  function recapYears(books) {
+    var seen = {};
+    for (var i = 0; i < books.length; i++) {
+      if (books[i].status !== '완독') continue;
+      var y = bookYear(books[i]);
+      if (y) seen[y] = true;
+    }
+    return Object.keys(seen).map(Number).sort(function (a, b) { return b - a; });
+  }
+
+  /* 한 해 동안 완독한 책으로 결산 카드에 들어갈 내용을 만듭니다. */
+  function computeRecap(books, year) {
+    var done = [];
+    for (var i = 0; i < books.length; i++) {
+      var b = books[i];
+      if (b.status === '완독' && bookYear(b) === year) done.push(b);
+    }
+    done.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : a.id - b.id); });
+
+    var monthly = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    var tagCounts = {};
+    var ratingSum = 0, rated = 0, authors = {};
+    var fastest = null;
+    for (var j = 0; j < done.length; j++) {
+      var d = done[j];
+      var mo = parseInt(String(d.date).slice(5, 7), 10);
+      if (mo >= 1 && mo <= 12) monthly[mo - 1] += 1;
+      (d.tags || []).forEach(function (t) { tagCounts[t] = (tagCounts[t] || 0) + 1; });
+      if (d.rating > 0) { ratingSum += d.rating; rated += 1; }
+      if (d.author) authors[d.author] = (authors[d.author] || 0) + 1;
+      var days = dayDiff(d.started_at, d.date);
+      if (days != null && (!fastest || days < fastest.days)) fastest = { book: d, days: days };
+    }
+
+    var maxMonth = 0;
+    for (var m = 0; m < 12; m++) maxMonth = Math.max(maxMonth, monthly[m]);
+    var bestMonths = [];
+    if (maxMonth > 0) for (var m2 = 0; m2 < 12; m2++) if (monthly[m2] === maxMonth) bestMonths.push(m2 + 1);
+
+    function topOf(counts, min) {
+      var list = [];
+      for (var k in counts) if (Object.prototype.hasOwnProperty.call(counts, k) && counts[k] >= min) list.push([k, counts[k]]);
+      list.sort(function (a, b) { return b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'ko'); });
+      return list;
+    }
+
+    var favorites = done.filter(function (x) { return x.rating > 0; }).slice();
+    favorites.sort(function (a, b) {
+      if (b.rating !== a.rating) return b.rating - a.rating;
+      return a.date > b.date ? -1 : (a.date < b.date ? 1 : b.id - a.id);
+    });
+
+    return {
+      year: year,
+      count: done.length,
+      books: done,
+      monthly: monthly,
+      bestMonths: bestMonths,
+      bestMonthCount: maxMonth,
+      activeMonths: monthly.filter(function (n) { return n > 0; }).length,
+      average: rated ? Math.round((ratingSum / rated) * 10) / 10 : 0,
+      ratedCount: rated,
+      favorites: favorites.slice(0, 3),
+      topTags: topOf(tagCounts, 1).slice(0, 3),
+      topAuthor: (topOf(authors, 2)[0] || null),
+      fastest: fastest,
+      first: done[0] || null,
+      last: done[done.length - 1] || null
+    };
+  }
+
   function haystack(book) {
     return [book.title, book.author, (book.tags || []).join(' '), book.memo].join(' ').toLowerCase();
   }
@@ -2802,6 +3004,8 @@
 
   var state = {
     books: [],
+    recapYear: 0,
+    goalEditYear: 0,
     lastId: 0,
     view: 'shelf',
     q: '',
@@ -3490,12 +3694,16 @@
       return;
     }
 
+    var thisGoal = getGoal(s.year);
     html += '<div class="stat-grid">' +
       statCard('총 권수', s.total, '권') +
       statCard('완독', s.byStatus['완독'], '권') +
-      statCard(s.year + '년 완독', s.finishedThisYear, '권') +
+      statCard(s.year + '년 완독', s.finishedThisYear, thisGoal ? '/ ' + thisGoal + '권' : '권') +
       statCard('평균 별점', s.average ? s.average.toFixed(1) : '–', s.average ? '점' : '') +
       '</div>';
+
+    html += goalPanelHTML(s);
+    html += recapHTML();
 
     /* 상태 분포 */
     html += '<div class="panel"><h3>📚 상태 분포</h3>';
@@ -3562,6 +3770,356 @@
     html += '</div><p class="panel-note">' + s.year + '년에 완독한 책을 날짜 기준으로 센 그래프입니다.</p></div>';
 
     els.viewStats.innerHTML = html;
+  }
+
+  /* ---------- 독서 목표 ---------- */
+
+  function goalEditHTML(year, current) {
+    return '<div class="goal-edit">' +
+      '<input type="number" inputmode="numeric" min="1" max="' + GOAL_MAX + '" class="goal-input" ' +
+      'id="goal-input-' + year + '" data-year="' + year + '" placeholder="예: 24"' +
+      (current ? ' value="' + current + '"' : '') + ' aria-label="' + year + '년 목표 권수">' +
+      '<span class="unit">권</span>' +
+      '<button type="button" class="btn primary sm" data-action="goal-save" data-year="' + year + '">저장</button>' +
+      (current ? '<button type="button" class="btn ghost sm" data-action="goal-clear" data-year="' + year + '">목표 지우기</button>' : '') +
+      (current ? '<button type="button" class="btn ghost sm" data-action="goal-cancel">취소</button>' : '') +
+      '</div>';
+  }
+
+  function goalMessage(p) {
+    if (p.achieved) {
+      return p.done > p.goal
+        ? '🎉 목표 달성! 목표보다 ' + (p.done - p.goal) + '권 더 읽었어요.'
+        : '🎉 목표 달성! 정확히 ' + p.goal + '권을 다 읽었어요.';
+    }
+    if (p.phase === 'past') return p.year + '년에는 목표의 ' + p.pct + '%까지 읽었어요.';
+    if (p.phase === 'future') return '새해가 되면 여기서 진행 상황을 보여 드릴게요.';
+    var msg = '목표까지 ' + p.remaining + '권 남았어요. ';
+    if (p.done >= p.expected) {
+      msg += '지금 속도면 연말까지 약 ' + Math.max(p.projected, p.done) + '권 — 잘 가고 있어요! 👍';
+    } else {
+      msg += '남은 ' + p.monthsLeft + '달 동안 한 달에 ' + p.perMonth + '권씩 읽으면 돼요.';
+    }
+    return msg;
+  }
+
+  function goalPanelHTML(s) {
+    var now = new Date();
+    var year = s.year;
+    var goal = getGoal(year);
+    var html = '<div class="panel" id="goal-panel"><h3>🎯 ' + year + '년 독서 목표</h3>';
+
+    if (!goal || state.goalEditYear === year) {
+      html += '<p class="goal-msg" style="margin-top:0">' + (goal ? '목표 권수를 바꿔 보세요.' :
+        '올해 몇 권을 읽고 싶나요? 목표를 정하면 진행 막대와 속도를 알려 드려요.') + '</p>';
+      html += goalEditHTML(year, goal);
+    } else {
+      var p = goalProgress(s.finishedThisYear, goal, year, now);
+      html += '<div class="goal-num"><b>' + p.done + '</b><span>/ ' + goal + '권</span><em>' + p.pct + '%</em></div>' +
+        '<div class="goal-track"><div class="goal-fill' + (p.achieved ? ' done' : '') + '" style="width:' +
+        (p.done ? Math.max(p.pct, 3) : 0) + '%"></div>' +
+        (p.phase === 'now' && !p.achieved ? '<div class="goal-pace" style="left:' + p.pacePct + '%" title="오늘까지 읽었으면 하는 지점"></div>' : '') +
+        '</div>' +
+        '<p class="goal-msg">' + esc(goalMessage(p)) + '</p>' +
+        '<div class="goal-links"><button type="button" class="btn ghost sm" data-action="goal-edit" data-year="' + year + '">✏️ 목표 바꾸기</button></div>';
+      if (p.phase === 'now' && !p.achieved) {
+        html += '<p class="panel-note">막대 위의 세로선은 오늘까지 읽었으면 하는 지점(약 ' + p.expected + '권)이에요.</p>';
+      }
+    }
+
+    /* 11·12월에는 내년 목표도 미리 정할 수 있게 합니다. */
+    if (now.getMonth() >= 10 && year === now.getFullYear()) {
+      var next = year + 1;
+      var nextGoal = getGoal(next);
+      html += '<div class="goal-next"><div class="t">🎆 ' + next + '년 목표 미리 정하기</div>';
+      if (nextGoal && state.goalEditYear !== next) {
+        html += '<p class="goal-msg">' + next + '년에는 <b>' + nextGoal + '권</b>을 읽기로 했어요. 1월 1일부터 진행을 보여 드릴게요.</p>' +
+          '<div class="goal-links"><button type="button" class="btn ghost sm" data-action="goal-edit" data-year="' + next + '">✏️ 바꾸기</button></div>';
+      } else {
+        html += goalEditHTML(next, nextGoal);
+      }
+      html += '</div>';
+    }
+
+    html += '<p class="panel-note">목표는 이 기기에만 저장돼요. (실시간 공유·내보내기에는 들어가지 않아요)</p>';
+    html += '</div>';
+    return html;
+  }
+
+  function saveGoalFrom(year) {
+    var input = document.getElementById('goal-input-' + year);
+    var value = input ? parseGoal(input.value) : 0;
+    if (!value) {
+      toast('1 이상의 숫자로 목표 권수를 적어 주세요.');
+      if (input) input.focus();
+      return;
+    }
+    if (!setGoal(year, value)) { toast('이 브라우저에서는 목표를 저장할 수 없어요.'); return; }
+    state.goalEditYear = 0;
+    renderStats();
+    toast(year + '년 목표를 ' + value + '권으로 정했어요. 📚');
+  }
+
+  function clearGoal(year) {
+    askDialog({
+      title: year + '년 목표를 지울까요?',
+      message: '읽은 책 기록은 그대로 남아요.',
+      actions: [{ label: '지우기', style: 'danger', onClick: function () {
+        setGoal(year, 0);
+        state.goalEditYear = 0;
+        renderStats();
+        toast('목표를 지웠어요.');
+      } }]
+    });
+  }
+
+  /* ---------- 독서 결산 ---------- */
+
+  var MONTH_NAMES = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
+
+  function pickRecapYear() {
+    var years = recapYears(state.books);
+    if (!years.length) return { years: years, year: 0 };
+    var year = state.recapYear && years.indexOf(state.recapYear) !== -1 ? state.recapYear : 0;
+    if (!year) {
+      var now = new Date();
+      var cur = now.getFullYear();
+      /* 1월에는 막 끝난 지난해 결산을 먼저 보여 줍니다. */
+      if (now.getMonth() === 0 && years.indexOf(cur - 1) !== -1) year = cur - 1;
+      else year = years.indexOf(cur) !== -1 ? cur : years[0];
+    }
+    return { years: years, year: year };
+  }
+
+  function bookLabel(book) {
+    return '「' + book.title + '」' + (book.author ? ' ' + book.author : '');
+  }
+
+  /* 결산 카드와 이미지가 같은 문장을 쓰도록 줄 목록으로 만듭니다. */
+  function recapLines(r) {
+    var lines = [];
+    if (r.bestMonths.length) {
+      lines.push({ ic: '🗓', lb: '가장 많이 읽은 달',
+        text: r.bestMonths.map(function (m) { return MONTH_NAMES[m - 1]; }).join(' · ') + ' — ' + r.bestMonthCount + '권' });
+    }
+    if (r.favorites.length) {
+      lines.push({ ic: '⭐', lb: '별점이 가장 높았던 책',
+        text: r.favorites.map(function (b) { return '「' + b.title + '」 ' + b.rating + '점'; }).join(', ') });
+    }
+    if (r.topTags.length) {
+      lines.push({ ic: '🏷', lb: '자주 읽은 분야',
+        text: r.topTags.map(function (t) { return '#' + t[0] + ' ' + t[1] + '권'; }).join('  ') });
+    }
+    if (r.topAuthor) {
+      lines.push({ ic: '✍️', lb: '가장 많이 만난 작가', text: r.topAuthor[0] + ' — ' + r.topAuthor[1] + '권' });
+    }
+    if (r.fastest) {
+      lines.push({ ic: '⚡', lb: '가장 빨리 읽은 책',
+        text: '「' + r.fastest.book.title + '」 ' + (r.fastest.days === 1 ? '하루 만에' : r.fastest.days + '일 만에') });
+    }
+    if (r.first) {
+      lines.push({ ic: '🌱', lb: '한 해의 시작과 끝',
+        text: r.count > 1 ? '「' + r.first.title + '」에서 「' + r.last.title + '」까지' : bookLabel(r.first) });
+    }
+    return lines;
+  }
+
+  function recapSubtitle(r, goal) {
+    var parts = [];
+    if (goal) parts.push(r.count >= goal ? '목표 ' + goal + '권 달성 🎉' : '목표 ' + goal + '권 중 ' + Math.round(r.count / goal * 100) + '%');
+    if (r.activeMonths) parts.push('책을 읽은 달 ' + r.activeMonths + '개월');
+    if (r.average) parts.push('평균 별점 ' + r.average.toFixed(1));
+    return parts.join(' · ');
+  }
+
+  function recapHTML() {
+    var pick = pickRecapYear();
+    if (!pick.year) return '';
+    var r = computeRecap(state.books, pick.year);
+    var goal = getGoal(pick.year);
+    var html = '<div class="recap" id="recap-card">';
+    if (pick.years.length > 1) {
+      html += '<div class="recap-years">';
+      pick.years.slice(0, 6).forEach(function (y) {
+        html += '<button type="button" data-action="recap-year" data-year="' + y + '"' +
+          (y === pick.year ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + y + '</button>';
+      });
+      html += '</div>';
+    }
+    html += '<div class="r-kicker">🎉 ' + pick.year + ' 독서 결산</div>' +
+      '<div class="r-big">' + r.count + '<small>권 완독</small></div>';
+    var sub = recapSubtitle(r, goal);
+    if (sub) html += '<div class="r-sub">' + esc(sub) + '</div>';
+
+    var lines = recapLines(r);
+    html += '<ul class="r-list">';
+    lines.forEach(function (line) {
+      html += '<li><span class="ic">' + line.ic + '</span><span><span class="lb">' + esc(line.lb) + '</span>' + esc(line.text);
+      if (line.ic === '⭐') {
+        var covers = r.favorites.filter(function (b) { return normalizePhoto(b.photo); });
+        if (covers.length) {
+          html += '<span class="r-covers">';
+          covers.forEach(function (b) { html += '<img src="' + esc(b.photo) + '" alt="' + esc(b.title) + ' 표지">'; });
+          html += '</span>';
+        }
+      }
+      html += '</span></li>';
+    });
+    html += '</ul>';
+    html += '<div class="r-actions"><button type="button" class="btn sm" data-action="recap-image">🖼 이미지로 저장·공유</button></div>';
+    html += '</div>';
+    return html;
+  }
+
+  function loadImage(src) {
+    return new Promise(function (resolve) {
+      if (!src) { resolve(null); return; }
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { resolve(null); };
+      img.src = src;
+    });
+  }
+
+  var CANVAS_FONT = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
+
+  /* 너비를 넘으면 줄을 나눕니다. (한국어는 글자 단위로 끊어도 자연스러워요) */
+  function wrapText(ctx, text, maxWidth, maxLines) {
+    var lines = [];
+    var line = '';
+    var chars = Array.from ? Array.from(text) : text.split('');
+    for (var i = 0; i < chars.length; i++) {
+      var test = line + chars[i];
+      if (ctx.measureText(test).width > maxWidth && line) {
+        lines.push(line);
+        line = chars[i] === ' ' ? '' : chars[i];
+        if (lines.length === maxLines) break;
+      } else {
+        line = test;
+      }
+    }
+    if (lines.length < maxLines && line) lines.push(line);
+    else if (lines.length === maxLines && i < chars.length) {
+      var last = lines[maxLines - 1];
+      while (last && ctx.measureText(last + '…').width > maxWidth) last = last.slice(0, -1);
+      lines[maxLines - 1] = last + '…';
+    }
+    return lines;
+  }
+
+  function drawRecapCanvas(r, goal) {
+    var W = 1080, H = 1350, PAD = 84;
+    var canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    var bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#3B2F27');
+    bg.addColorStop(0.55, '#6B4430');
+    bg.addColorStop(1, '#C0704A');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = 'rgba(255,248,240,.8)';
+    ctx.font = '700 38px ' + CANVAS_FONT;
+    ctx.fillText('📚 ' + r.year + ' 독서 결산', PAD, 150);
+
+    ctx.fillStyle = '#FFF8F0';
+    ctx.font = '800 190px ' + CANVAS_FONT;
+    var numW = ctx.measureText(String(r.count)).width;
+    ctx.fillText(String(r.count), PAD - 6, 330);
+    ctx.font = '700 52px ' + CANVAS_FONT;
+    ctx.fillText('권 완독', PAD + numW + 14, 330);
+
+    var sub = recapSubtitle(r, goal);
+    var y = 400;
+    if (sub) {
+      ctx.fillStyle = 'rgba(255,248,240,.9)';
+      ctx.font = '600 34px ' + CANVAS_FONT;
+      wrapText(ctx, sub, W - PAD * 2, 2).forEach(function (l) { ctx.fillText(l, PAD, y); y += 46; });
+    }
+
+    /* 월별 막대 */
+    y += 20;
+    var chartH = 120, gap = 14, barW = (W - PAD * 2 - gap * 11) / 12;
+    var maxM = Math.max(1, r.bestMonthCount);
+    for (var m = 0; m < 12; m++) {
+      var h = r.monthly[m] ? Math.max(10, Math.round(r.monthly[m] / maxM * chartH)) : 4;
+      ctx.fillStyle = r.monthly[m] ? '#FFF8F0' : 'rgba(255,248,240,.22)';
+      ctx.fillRect(PAD + m * (barW + gap), y + chartH - h, barW, h);
+      ctx.fillStyle = 'rgba(255,248,240,.65)';
+      ctx.font = '600 22px ' + CANVAS_FONT;
+      var lbl = String(m + 1);
+      ctx.fillText(lbl, PAD + m * (barW + gap) + (barW - ctx.measureText(lbl).width) / 2, y + chartH + 32);
+    }
+    y += chartH + 70;
+
+    var lines = recapLines(r);
+    for (var i = 0; i < lines.length && y < H - 150; i++) {
+      ctx.fillStyle = 'rgba(255,248,240,.18)';
+      ctx.fillRect(PAD, y, W - PAD * 2, 2);
+      y += 50;
+      ctx.fillStyle = 'rgba(255,248,240,.7)';
+      ctx.font = '700 26px ' + CANVAS_FONT;
+      ctx.fillText(lines[i].ic + '  ' + lines[i].lb, PAD, y);
+      y += 46;
+      ctx.fillStyle = '#FFF8F0';
+      ctx.font = '700 34px ' + CANVAS_FONT;
+      var wrapped = wrapText(ctx, lines[i].text, W - PAD * 2, 2);
+      for (var w = 0; w < wrapped.length; w++) { ctx.fillText(wrapped[w], PAD, y); y += 44; }
+      y += 6;
+    }
+
+    ctx.fillStyle = 'rgba(255,248,240,.6)';
+    ctx.font = '600 26px ' + CANVAS_FONT;
+    var foot = '내 책장';
+    ctx.fillText(foot, W - PAD - ctx.measureText(foot).width, H - 60);
+    return { canvas: canvas, ctx: ctx, bottom: y };
+  }
+
+  function saveRecapImage() {
+    var pick = pickRecapYear();
+    if (!pick.year) return;
+    var r = computeRecap(state.books, pick.year);
+    var goal = getGoal(pick.year);
+    var drawn;
+    try { drawn = drawRecapCanvas(r, goal); } catch (e) { toast('이미지를 만들지 못했어요.'); return; }
+    var filename = '독서결산_' + pick.year + '.png';
+
+    /* 표지가 있는 책이 있으면 오른쪽 위에 겹쳐 붙입니다. */
+    var covers = r.favorites.filter(function (b) { return normalizePhoto(b.photo); }).slice(0, 3);
+    Promise.all(covers.map(function (b) { return loadImage(b.photo); })).then(function (imgs) {
+      var ctx = drawn.ctx;
+      var cw = 120, ch = 172, x = 1080 - 84 - cw;
+      for (var i = imgs.length - 1; i >= 0; i--) {
+        var img = imgs[i];
+        if (!img) continue;
+        var cx = x - i * 60, cy = 118 + i * 18;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,.35)';
+        ctx.shadowBlur = 24;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(cx, cy, cw, ch);
+        ctx.restore();
+        var scale = Math.max(cw / img.width, ch / img.height);
+        var sw = cw / scale, sh = ch / scale;
+        ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, cx, cy, cw, ch);
+      }
+      drawn.canvas.toBlob(function (blob) {
+        if (!blob) { toast('이미지를 만들지 못했어요.'); return; }
+        var file = null;
+        try { file = new File([blob], filename, { type: 'image/png' }); } catch (e) {}
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: pick.year + ' 독서 결산' }).catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            downloadFile(filename, 'image/png', blob) && toast('결산 이미지를 저장했어요.');
+          });
+          return;
+        }
+        if (downloadFile(filename, 'image/png', blob)) toast('결산 이미지를 저장했어요. 🖼');
+      }, 'image/png');
+    });
   }
 
   /* ------------------------------------------------------------------
@@ -5687,6 +6245,15 @@
       renderShelf();
     });
 
+    /* 목표 칸에서 Enter 를 누르면 바로 저장합니다. */
+    document.addEventListener('keydown', function (event) {
+      var t = event.target;
+      if (event.key === 'Enter' && t && t.classList && t.classList.contains('goal-input')) {
+        event.preventDefault();
+        saveGoalFrom(parseInt(t.getAttribute('data-year'), 10));
+      }
+    });
+
     document.addEventListener('click', function (event) {
       var target = event.target;
       var node = target && target.closest ? target.closest('[data-action]') : null;
@@ -5767,6 +6334,18 @@
         toast('표지에서 읽은 내용으로 채웠어요.');
         return;
       }
+      if (action === 'goal-save') { saveGoalFrom(parseInt(node.getAttribute('data-year'), 10)); return; }
+      if (action === 'goal-edit') {
+        state.goalEditYear = parseInt(node.getAttribute('data-year'), 10);
+        renderStats();
+        var gi = document.getElementById('goal-input-' + state.goalEditYear);
+        if (gi) { gi.focus(); gi.select(); }
+        return;
+      }
+      if (action === 'goal-cancel') { state.goalEditYear = 0; renderStats(); return; }
+      if (action === 'goal-clear') { clearGoal(parseInt(node.getAttribute('data-year'), 10)); return; }
+      if (action === 'recap-year') { state.recapYear = parseInt(node.getAttribute('data-year'), 10); renderStats(); return; }
+      if (action === 'recap-image') { saveRecapImage(); return; }
       if (action === 'gemini-save') { saveGeminiKeyFromInput(); return; }
       if (action === 'share-start') { startShare(randomRoomId(), { upload: true }); return; }
       if (action === 'share-copy') { copyShareLink(); return; }
@@ -5918,6 +6497,12 @@
     normalizePayload: normalizePayload,
     makePayload: makePayload,
     computeStats: computeStats,
+    computeRecap: computeRecap,
+    recapYears: recapYears,
+    goalProgress: goalProgress,
+    parseGoal: parseGoal,
+    getGoal: getGoal,
+    setGoal: setGoal,
     searchBooks: searchBooks,
     sortBooks: sortBooks,
     toCSV: toCSV,
